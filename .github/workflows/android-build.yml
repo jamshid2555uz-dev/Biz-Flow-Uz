@@ -33,11 +33,11 @@ jobs:
           print(f"Validated Firebase project: {project_id}")
           '
 
-      - name: Set up Temurin JDK 17
+      - name: Set up Temurin JDK 21
         uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Set up Gradle 9.3.1
         uses: gradle/actions/setup-gradle@v6
