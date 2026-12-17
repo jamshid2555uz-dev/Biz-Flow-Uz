@@ -1,0 +1,68 @@
+name: Android CI - Biz Flow
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build & Test Biz Flow APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Firebase configuration (app/google-services.json)
+        run: |
+          if [ ! -f "app/google-services.json" ]; then
+            echo "::error::Missing app/google-services.json! Download your real google-services.json from Firebase Console (Project Settings -> Your Android App) and place it at app/google-services.json before building."
+            exit 1
+          fi
+          python3 -c '
+          import json, sys
+          with open("app/google-services.json", "r", encoding="utf-8") as f:
+              data = json.load(f)
+          project_id = data.get("project_info", {}).get("project_id", "")
+          clients = data.get("client", [])
+          if not project_id or "placeholder" in project_id.lower() or "remixed" in project_id.lower() or not clients:
+              print("::error::Invalid or placeholder app/google-services.json detected. Supply a valid Firebase Android configuration.")
+              sys.exit(1)
+          print(f"Validated Firebase project: {project_id}")
+          '
+
+      - name: Set up Temurin JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Prepare debug keystore & SDK licenses
+        run: |
+          if [ ! -f "debug.keystore" ]; then
+            if [ -f "debug.keystore.base64" ]; then
+              base64 -d debug.keystore.base64 > debug.keystore
+            else
+              keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            fi
+          fi
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
+
+      - name: Run Unit Tests & Build Debug APK
+        run: gradle --no-daemon clean testDebugUnitTest assembleDebug
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bizflow-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

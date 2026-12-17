@@ -1,0 +1,316 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalInt(data, key) {
+      return !(key in data) || data[key] is int;
+    }
+
+    function hasValidTimestamps(data) {
+      return data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    // --- VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 80 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80 &&
+             isOptionalString(data, 'email', 120) &&
+             isOptionalString(data, 'phone', 30) &&
+             data.currency in ['UZS', 'USD', 'RUB', 'EUR'] &&
+             data.language in ['uz', 'ru', 'en'] &&
+             data.themeMode in ['SYSTEM', 'LIGHT', 'DARK'] &&
+             isOptionalString(data, 'fcmToken', 512) &&
+             hasValidTimestamps(data);
+    }
+
+    function isValidCustomer(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             isOptionalString(data, 'phone', 30) &&
+             isOptionalString(data, 'email', 120) &&
+             isOptionalString(data, 'company', 100) &&
+             isOptionalString(data, 'address', 200) &&
+             isOptionalString(data, 'notes', 500) &&
+             data.totalSpent is number && data.totalSpent >= 0 &&
+             data.debtBalance is number && data.debtBalance >= 0 &&
+             data.ordersCount is int && data.ordersCount >= 0 &&
+             hasValidTimestamps(data);
+    }
+
+    function isValidProduct(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             isOptionalString(data, 'sku', 40) &&
+             isOptionalString(data, 'category', 60) &&
+             data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 20 &&
+             data.costPrice is number && data.costPrice >= 0 &&
+             data.sellPrice is number && data.sellPrice >= 0 &&
+             data.stockQty is int && data.stockQty >= 0 &&
+             data.lowStockThreshold is int && data.lowStockThreshold >= 0 &&
+             hasValidTimestamps(data);
+    }
+
+    function isValidOrder(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.orderNumber is string && data.orderNumber.size() >= 1 && data.orderNumber.size() <= 30 &&
+             isOptionalString(data, 'customerId', 128) &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+             data.itemsSummary is string && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 500 &&
+             isOptionalString(data, 'itemsJson', 4000) &&
+             data.totalAmount is number && data.totalAmount >= 0 &&
+             data.paidAmount is number && data.paidAmount >= 0 &&
+             data.status in ['NEW', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] &&
+             isOptionalString(data, 'notes', 500) &&
+             isOptionalInt(data, 'dueDateMillis') &&
+             hasValidTimestamps(data);
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.type in ['INCOME', 'EXPENSE', 'DEBT_GIVEN', 'DEBT_RECEIVED'] &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.amount is number && data.amount > 0 &&
+             data.paymentMethod in ['CASH', 'CARD', 'TRANSFER'] &&
+             isOptionalString(data, 'customerId', 128) &&
+             isOptionalString(data, 'customerName', 100) &&
+             isOptionalString(data, 'orderId', 128) &&
+             data.settled is bool &&
+             isOptionalString(data, 'notes', 500) &&
+             data.transactionDateMillis is int && data.transactionDateMillis >= 0 &&
+             hasValidTimestamps(data);
+    }
+
+    function isValidTask(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             isOptionalString(data, 'description', 500) &&
+             data.priority in ['LOW', 'MEDIUM', 'HIGH'] &&
+             data.status in ['TODO', 'IN_PROGRESS', 'DONE'] &&
+             data.completed is bool &&
+             data.dueAtMillis is int && data.dueAtMillis >= 0 &&
+             data.reminderEnabled is bool &&
+             isOptionalString(data, 'relatedCustomerName', 100) &&
+             hasValidTimestamps(data);
+    }
+
+    function isValidDocument(data, userId) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 150 &&
+             data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 80 &&
+             data.sizeBytes is int && data.sizeBytes >= 0 &&
+             isOptionalString(data, 'storagePath', 300) &&
+             isOptionalString(data, 'downloadUrl', 1000) &&
+             data.category in ['RECEIPT', 'INVOICE', 'CONTRACT', 'REPORT'] &&
+             data.uploaded is bool &&
+             hasValidTimestamps(data);
+    }
+
+    // --- USER PROFILE & SETTINGS ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().keys().hasAll(['userId', 'businessName', 'ownerName', 'currency', 'language', 'themeMode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'businessName', 'ownerName', 'email', 'phone', 'currency', 'language', 'themeMode', 'fcmToken', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'ownerName', 'email', 'phone', 'currency', 'language', 'themeMode', 'fcmToken', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // --- CUSTOMERS ---
+      match /customers/{customerId} {
+        allow get: if isValidId(userId) && isValidId(customerId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+                         isValidId(customerId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'totalSpent', 'debtBalance', 'ordersCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'phone', 'email', 'company', 'address', 'notes', 'totalSpent', 'debtBalance', 'ordersCount', 'createdAt', 'updatedAt']) &&
+                         isValidCustomer(incoming(), userId);
+
+        allow update: if isValidId(userId) &&
+                         isValidId(customerId) &&
+                         isOwner(userId) &&
+                         isValidCustomer(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'email', 'company', 'address', 'notes', 'totalSpent', 'debtBalance', 'ordersCount', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(customerId) && isOwner(userId);
+      }
+
+      // --- PRODUCTS / INVENTORY ---
+      match /products/{productId} {
+        allow get: if isValidId(userId) && isValidId(productId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+                         isValidId(productId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'unit', 'costPrice', 'sellPrice', 'stockQty', 'lowStockThreshold', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'sku', 'category', 'unit', 'costPrice', 'sellPrice', 'stockQty', 'lowStockThreshold', 'createdAt', 'updatedAt']) &&
+                         isValidProduct(incoming(), userId);
+
+        allow update: if isValidId(userId) &&
+                         isValidId(productId) &&
+                         isOwner(userId) &&
+                         isValidProduct(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sku', 'category', 'unit', 'costPrice', 'sellPrice', 'stockQty', 'lowStockThreshold', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(productId) && isOwner(userId);
+      }
+
+      // --- ORDERS ---
+      match /orders/{orderId} {
+        allow get: if isValidId(userId) && isValidId(orderId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+                         isValidId(orderId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'orderNumber', 'customerName', 'itemsSummary', 'totalAmount', 'paidAmount', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'orderNumber', 'customerId', 'customerName', 'itemsSummary', 'itemsJson', 'totalAmount', 'paidAmount', 'status', 'notes', 'dueDateMillis', 'createdAt', 'updatedAt']) &&
+                         isValidOrder(incoming(), userId);
+
+        allow update: if isValidId(userId) &&
+                         isValidId(orderId) &&
+                         isOwner(userId) &&
+                         isValidOrder(incoming(), userId) &&
+                         existing().status != 'CANCELLED' &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['orderNumber', 'customerId', 'customerName', 'itemsSummary', 'itemsJson', 'totalAmount', 'paidAmount', 'status', 'notes', 'dueDateMillis', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(orderId) && isOwner(userId);
+      }
+
+      // --- FINANCE TRANSACTIONS ---
+      match /transactions/{transactionId} {
+        allow get: if isValidId(userId) && isValidId(transactionId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+                         isValidId(transactionId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'type', 'category', 'title', 'amount', 'paymentMethod', 'settled', 'transactionDateMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'type', 'category', 'title', 'amount', 'paymentMethod', 'customerId', 'customerName', 'orderId', 'settled', 'notes', 'transactionDateMillis', 'createdAt', 'updatedAt']) &&
+                         isValidTransaction(incoming(), userId);
+
+        allow update: if isValidId(userId) &&
+                         isValidId(transactionId) &&
+                         isOwner(userId) &&
+                         isValidTransaction(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['type', 'category', 'title', 'amount', 'paymentMethod', 'customerId', 'customerName', 'orderId', 'settled', 'notes', 'transactionDateMillis', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(transactionId) && isOwner(userId);
+      }
+
+      // --- TASKS ---
+      match /tasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+                         isValidId(taskId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'priority', 'status', 'completed', 'dueAtMillis', 'reminderEnabled', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'description', 'priority', 'status', 'completed', 'dueAtMillis', 'reminderEnabled', 'relatedCustomerName', 'createdAt', 'updatedAt']) &&
+                         isValidTask(incoming(), userId);
+
+        allow update: if isValidId(userId) &&
+                         isValidId(taskId) &&
+                         isOwner(userId) &&
+                         isValidTask(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'priority', 'status', 'completed', 'dueAtMillis', 'reminderEnabled', 'relatedCustomerName', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(taskId) && isOwner(userId);
+      }
+
+      // --- DOCUMENTS ---
+      match /documents/{documentId} {
+        allow get: if isValidId(userId) && isValidId(documentId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+                         isValidId(documentId) &&
+                         isOwner(userId) &&
+                         incoming().keys().hasAll(['userId', 'fileName', 'mimeType', 'sizeBytes', 'category', 'uploaded', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'fileName', 'mimeType', 'sizeBytes', 'storagePath', 'downloadUrl', 'category', 'uploaded', 'createdAt', 'updatedAt']) &&
+                         isValidDocument(incoming(), userId);
+
+        allow update: if isValidId(userId) &&
+                         isValidId(documentId) &&
+                         isOwner(userId) &&
+                         isValidDocument(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['fileName', 'mimeType', 'sizeBytes', 'storagePath', 'downloadUrl', 'category', 'uploaded', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(documentId) && isOwner(userId);
+      }
+    }
+  }
+}

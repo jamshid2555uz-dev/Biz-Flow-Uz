@@ -1,0 +1,172 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated business owner profile and workspace preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "businessName": { "type": "string", "description": "Display name of the business." },
+        "ownerName": { "type": "string", "description": "Full name of the business owner." },
+        "email": { "type": "string", "description": "Optional owner email address." },
+        "phone": { "type": "string", "description": "Optional business phone number." },
+        "currency": { "type": "string", "enum": ["UZS", "USD", "RUB", "EUR"] },
+        "language": { "type": "string", "enum": ["uz", "ru", "en"] },
+        "themeMode": { "type": "string", "enum": ["SYSTEM", "LIGHT", "DARK"] },
+        "fcmToken": { "type": "string", "description": "Optional FCM registration token." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on last update." }
+      },
+      "required": ["userId", "businessName", "ownerName", "currency", "language", "themeMode", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Business customer contact and financial summary record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "company": { "type": "string" },
+        "address": { "type": "string" },
+        "notes": { "type": "string" },
+        "totalSpent": { "type": "number" },
+        "debtBalance": { "type": "number" },
+        "ordersCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "totalSpent", "debtBalance", "ordersCount", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Inventory SKU with pricing and stock level thresholds.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "sku": { "type": "string" },
+        "category": { "type": "string" },
+        "unit": { "type": "string" },
+        "costPrice": { "type": "number" },
+        "sellPrice": { "type": "number" },
+        "stockQty": { "type": "integer" },
+        "lowStockThreshold": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "unit", "costPrice", "sellPrice", "stockQty", "lowStockThreshold", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer sales or service order with payment and fulfillment status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "orderNumber": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "itemsSummary": { "type": "string" },
+        "itemsJson": { "type": "string" },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["NEW", "IN_PROGRESS", "COMPLETED", "CANCELLED"] },
+        "notes": { "type": "string" },
+        "dueDateMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "orderNumber", "customerName", "itemsSummary", "totalAmount", "paidAmount", "status", "createdAt", "updatedAt"]
+    },
+    "FinanceTransaction": {
+      "title": "FinanceTransaction",
+      "description": "Cashflow entry covering income, expenses, and customer/vendor debts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["INCOME", "EXPENSE", "DEBT_GIVEN", "DEBT_RECEIVED"] },
+        "category": { "type": "string" },
+        "title": { "type": "string" },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["CASH", "CARD", "TRANSFER"] },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "orderId": { "type": "string" },
+        "settled": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "transactionDateMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "category", "title", "amount", "paymentMethod", "settled", "transactionDateMillis", "createdAt", "updatedAt"]
+    },
+    "BusinessTask": {
+      "title": "BusinessTask",
+      "description": "Operational task or deadline with local notification reminder flag.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "status": { "type": "string", "enum": ["TODO", "IN_PROGRESS", "DONE"] },
+        "completed": { "type": "boolean" },
+        "dueAtMillis": { "type": "integer" },
+        "reminderEnabled": { "type": "boolean" },
+        "relatedCustomerName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "priority", "status", "completed", "dueAtMillis", "reminderEnabled", "createdAt", "updatedAt"]
+    },
+    "BusinessDocument": {
+      "title": "BusinessDocument",
+      "description": "Metadata for business receipts, invoices, and contracts stored in Firebase Storage.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fileName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "storagePath": { "type": "string" },
+        "downloadUrl": { "type": "string" },
+        "category": { "type": "string", "enum": ["RECEIPT", "INVOICE", "CONTRACT", "REPORT"] },
+        "uploaded": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fileName", "mimeType", "sizeBytes", "category", "uploaded", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User workspace settings and business owner profile."
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "User-scoped customer CRM records."
+    },
+    "/users/{userId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "User-scoped inventory products."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "User-scoped orders."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/FinanceTransaction" },
+      "description": "User-scoped income, expense, and debt transactions."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/BusinessTask" },
+      "description": "User-scoped tasks and deadline reminders."
+    },
+    "/users/{userId}/documents/{documentId}": {
+      "schema": { "$ref": "#/entities/BusinessDocument" },
+      "description": "User-scoped document metadata referencing Firebase Storage."
+    }
+  }
+}

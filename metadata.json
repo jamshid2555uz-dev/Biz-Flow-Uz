@@ -1,0 +1,6 @@
+{
+  "name": "Biz Flow",
+  "description": "Biznesingiz bir joyda — all-in-one offline-first business management app with Firebase sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
